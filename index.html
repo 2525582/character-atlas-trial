@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>みんなのキャラ図鑑（試作） | みんなのキャラクター</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0;}
+body {
+font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
+background: linear-gradient(160deg, #dff2fb 0%, #fdeef6 55%, #eef7ff 100%);
+color: #3c4454; min-height: 100vh;
+}
+header { text-align: center; padding: 40px 16px 10px;}
+header.kicker { letter-spacing:.35em; font-size: 11px; color: #8aa3b8;}
+header h1 { font-size: 30px; margin: 8px 0 6px; color: #46617c;}
+header p { font-size: 13px; color: #7b8a9c;}
+.controls {
+max-width: 880px; margin: 22px auto 6px; padding: 16px;
+background: rgba(255,255,255,.85); border: 2px solid #ffffff; border-radius: 18px;
+display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+box-shadow: 0 6px 18px rgba(120,160,200,.15);
+}
+.controls input[type="search"],.controls select {
+padding: 10px 12px; border: 1.5px solid #cfe3f2; border-radius: 12px;
+font-size: 14px; background: #fff; color: #3c4454;
+}
+.controls input[type="search"] { flex: 1 1 220px;}
+.count { margin-left: auto; font-size: 13px; color: #7b8a9c;}
+main { max-width: 880px; margin: 0 auto; padding: 14px 16px 30px;}
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px;}
+.card {
+background: #fff; border-radius: 18px; overflow: hidden; cursor: pointer;
+border: 2px solid #ffffff; box-shadow: 0 6px 16px rgba(120,160,200,.16);
+}
+.card img { width: 100%; aspect-ratio: 1/1; object-fit: cover; display: block; background: #eaf3fa;}
+.card.meta { padding: 10px 12px 12px;}
+.card.name { font-size: 16px; font-weight: 700; color: #46617c;}
+.card.author { font-size: 12px; color: #93a5b8; margin-top: 2px;}
+.chips { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap;}
+.chip { font-size: 11px; padding: 3px 9px; border-radius: 999px; background: #eef6fd; color: #5b7b99; border: 1px solid #d7e9f7;}
+.chip.ng { background: #fdeef2; color: #a05b72; border-color: #f6d3de;}
+.empty { text-align: center; color: #93a5b8; padding: 40px 0; display: none;}
+/* modal */
+.overlay {
+position: fixed; inset: 0; background: rgba(70,97,124,.45);
+display: none; align-items: flex-start; justify-content: center;
+overflow-y: auto; padding: 24px 12px; z-index: 50;
+}
+.overlay.open { display: flex;}
+.modal {
+background: #fff; border-radius: 22px; max-width: 560px; width: 100%;
+padding: 22px; box-shadow: 0 18px 40px rgba(60,90,120,.3);
+}
+.modal.top { display: flex; gap: 16px;}
+.modal.top img { width: 150px; height: 150px; object-fit: cover; border-radius: 16px; flex: none; background:#eaf3fa;}
+.modal h2 { font-size: 22px; color: #46617c;}
+.modal.reading { font-size: 12px; color: #93a5b8;}
+.modal section { margin-top: 16px;}
+.modal h3 { font-size: 13px; color: #5b7b99; border-left: 4px solid #bcdcf5; padding-left: 8px; margin-bottom: 6px;}
+.modal p { font-size: 14px; line-height: 1.8; white-space: pre-wrap;}
+.prompt-box {
+background: #f6fafd; border: 1.5px solid #d7e9f7; border-radius: 12px;
+padding: 10px 12px; font-size: 12.5px; line-height: 1.7; word-break: break-all;
+font-family: ui-monospace, monospace;
+}
+.row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px;}
+.row span { font-size: 12px; color: #7b8a9c;}
+button.copy, button.close, button.gen {
+border: none; cursor: pointer; border-radius: 999px; padding: 7px 16px;
+font-size: 12.5px; background: #7fb6dd; color: #fff; font-weight: 700;
+}
+button.copy.copied { background: #8fce9f;}
+.swatches { display: flex; gap: 10px; flex-wrap: wrap;}
+.swatch { text-align: center; cursor: pointer;}
+.swatch.box { width: 46px; height: 46px; border-radius: 12px; border: 2px solid #eef2f6; margin: 0 auto 4px;}
+.swatch.hex { font-size: 11px; color: #7b8a9c; font-family: ui-monospace, monospace;}
+.hidden-note { background: #fdf1f4; border: 1.5px solid #f6d3de; color: #a05b72; border-radius: 12px; padding: 12px; font-size: 13px;}
+.modal.close-wrap { text-align: right; margin-top: 18px;}
+button.close { background: #b9c9d8;}
+/* application */
+.apply {
+max-width: 880px; margin: 0 auto 44px; padding: 0 16px;
+}
+.apply-inner {
+background: rgba(255,255,255,.9); border: 2px solid #fff; border-radius: 18px;
+padding: 20px; box-shadow: 0 6px 18px rgba(120,160,200,.15);
+}
+.apply h2 { font-size: 18px; color: #46617c; margin-bottom: 4px;}
+.apply.desc { font-size: 12.5px; color: #7b8a9c; margin-bottom: 14px; line-height: 1.7;}
+.apply label { display: block; font-size: 12px; color: #5b7b99; margin: 10px 0 4px;}
+.apply input,.apply select,.apply textarea {
+width: 100%; padding: 9px 11px; border: 1.5px solid #cfe3f2; border-radius: 10px; font-size: 13.5px; background: #fff; color: #3c4454;
+}
+.apply textarea { min-height: 64px; resize: vertical;}
+.apply textarea.out { min-height: 150px; background: #f6fafd; font-family: ui-monospace, monospace; font-size: 12px;}
+.apply.btns { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap;}
+footer { text-align: center; font-size: 11.5px; color: #93a5b8; padding: 0 16px 34px;}
+</style>
+</head>
+<body>
+<header>
+<div class="kicker">ORIGINAL CHARACTER LIBRARY - TRIAL</div>
+<h1>みんなのキャラ図鑑（試作）</h1>
+<p>だれかの大切なキャラクターに、出会える場所。お気に入りを見つけたら、プロンプトをそっとコピー。</p>
+</header>
+
+<div class="controls">
+<input type="search" id="q" placeholder="キャラ名・作者名で検索">
+<select id="gender">
+<option value="">すべての性別</option>
+<option value="男性">男性</option>
+<option value="女性">女性</option>
+<option value="不明">不明</option>
+</select>
+<select id="sort">
+<option value="new">新着順</option>
+<option value="name">名前順</option>
+<option value="author">作者名順</option>
+</select>
+<span class="count" id="count"></span>
+</div>
+
+<main>
+<div class="grid" id="grid"></div>
+<div class="empty" id="empty">見つかりませんでした。検索の言葉を変えてみてください。</div>
+</main>
+
+<div class="overlay" id="overlay">
+<div class="modal" id="modal"></div>
+</div>
+
+<div class="apply">
+<div class="apply-inner">
+<h2>キャラを載せたい方へ（申請文づくり）</h2>
+<p class="desc">画像はLINEオープンチャットで、正方形の画像を送ってください（顔が真ん中あたりに来るものがおすすめです）。下のフォームに入れると、申請文ができあがります。画像と一緒にオープンチャットへ送ってください。掲載は管理人がまとめて行います。</p>
+<label>キャラ名</label>
+<input id="a-name" type="text" placeholder="例：山田はなこ">
+<label>作者名</label>
+<input id="a-author" type="text" placeholder="例：はなこ">
+<label>性別</label>
+<select id="a-gender">
+<option>女性</option><option>男性</option><option>無性</option><option>不明</option><option>その他</option>
+</select>
+<label>キャラ設定</label>
+<textarea id="a-setting" placeholder="性格・見た目の特徴など"></textarea>
+<label>プロンプト（PixAI用）</label>
+<textarea id="a-prompt" placeholder="基本プロンプト／衣装プロンプト"></textarea>
+<label>プロンプトを他の人が使ってもいい？</label>
+<select id="a-ok">
+<option value="OK">OK（公開してよい）</option>
+<option value="NG">NG（非公開）</option>
+</select>
+<label>イメージカラー（HEX・分かれば）</label>
+<input id="a-color" type="text" placeholder="例：#A6D923">
+<div class="btns">
+<button class="gen" id="gen">申請文を作る</button>
+<button class="copy" id="copy-out">申請文をコピー</button>
+</div>
+<label>できあがった申請文</label>
+<textarea class="out" id="a-out" readonly placeholder="ここに申請文が出ます"></textarea>
+</div>
+</div>
+
+<footer>みんなのキャラ図鑑（試作） · キャラクターとプロンプトの利用条件は各作者の案内を確認してください。</footer>
+
+<script>
+const CHARACTERS = [
+{
+id: "alias2025", name: "仮名2025", reading: "かめい2025", author: "ぱんだ", gender: "不明",
+image: "images/alias2025.jpg", promptPublic: "OK", added: 4,
+setting: "収容施設ABYSSの対象NO.09で、最も危険とされる存在。性別は判定できず、中性的な美貌を持つ。青白い肌に、焦点の合わない赤い瞳。白いシャツに赤で「2025」と書かれている。年齢・身長・誕生日はすべて不明。無表情で静か、声が小さい。観測している側のことを認識している。",
+promptBase: "androgynous beautiful person, solo, pale skin, unfocused red eyes, blank expression, quiet atmosphere, white shirt, mysterious, eerie",
+promptOutfit: "white shirt with red number 2025 print, dark pants, standing still, dim facility background",
+colors: ["#F2F4F6", "#B03046", "#2A2E38"]
+},
+{
+id: "alice", name: "アリス", reading: "ありす", author: "ぱんだ", gender: "女性",
+image: "images/alice.jpg", promptPublic: "OK", added: 3,
+setting: "収容施設ABYSSの対象NO.04。外見は10代前半から中頃の少女で、実年齢・身長は不明。「鏡像」と「認識」に関わる異常を持つ。長い黒髪、青白い肌、大きな瞳。白いシャツに黒で「04」と書かれている。背後に人の手のような影が映ることがある。",
+promptBase: "1girl, solo, long black hair, pale skin, large eyes, innocent expression, eerie atmosphere, mirror motif",
+promptOutfit: "white shirt with black number 04 print, dark skirt, dim facility background, shadow of hands behind",
+colors: ["#DDE6F0", "#20242E", "#7FA8C9"]
+},
+{
+id: "ibara", name: "華園棘薔薇", reading: "はなぞの いばら", author: "ぱんだ", gender: "男性",
+image: "images/ibara.jpg", promptPublic: "OK", added: 2,
+setting: "17歳、身長173cm。一人称はボク。金髪の長髪に、後頭部の大きな黒いリボンが特徴。リボンは亡き母の形見で、本人は結ぶのが致命的に下手。黒い学ランを着ている。自らの美しさに絶対の自信を持つナルシストで「Oh Beautiful!!!!」と叫ぶが、他人を見下さず、美しいものや努力する人を称え、困っている人を放っておけない。",
+promptBase: "1boy, solo, long blond hair, androgynous beautiful face, large black ribbon on back of head, confident narcissistic smile, sparkling eyes",
+promptOutfit: "black gakuran school uniform, standing proudly, rose motif, dramatic pose",
+colors: ["#E9C46A", "#1E1E24", "#B03046"]
+},
+{
+id: "shiori", name: "西園寺詩織", reading: "さいおんじ しおり", author: "ぱんだ", gender: "女性",
+image: "images/shiori.jpg", promptPublic: "OK", added: 1,
+setting: "17歳、身長160cm。名家のお嬢様。高飛車でプライドが高く、負けず嫌いな完璧主義者。ツンデレだが努力家。シャンパンゴールドの腰近くまである長髪は縦ロール、紫の瞳に長いまつげ。白いセーラー服に濃紺のライン、深紅のリボン、紺のプリーツスカート。",
+promptBase: "1girl, solo, long champagne gold hair, vertical curls, drill hair, purple eyes, long eyelashes, ojou-sama, confident smile, ojou laugh pose",
+promptOutfit: "white sailor school uniform, navy collar lines, dark red ribbon, navy pleated skirt, white socks, loafers",
+colors: ["#E8C97A", "#7A4FA3", "#8C1F2F"]
+}
+];
+
+const grid = document.getElementById('grid');
+const countEl = document.getElementById('count');
+const emptyEl = document.getElementById('empty');
+
+function render() {
+const q = document.getElementById('q').value.trim().toLowerCase();
+const g = document.getElementById('gender').value;
+const s = document.getElementById('sort').value;
+let list = CHARACTERS.filter(c =>
+(!q || c.name.toLowerCase().includes(q) || c.author.toLowerCase().includes(q) || c.reading.includes(q)) &&
+(!g || c.gender === g)
+);
+if (s === 'new') list.sort((a,b) => b.added - a.added);
+if (s === 'name') list.sort((a,b) => a.reading.localeCompare(b.reading, 'ja'));
+if (s === 'author') list.sort((a,b) => a.author.localeCompare(b.author, 'ja') || b.added - a.added);
+countEl.textContent = list.length + ' 件';
+emptyEl.style.display = list.length? 'none': 'block';
+grid.innerHTML = list.map(c => `
+<div class="card" data-id="${c.id}" tabindex="0" role="button" aria-label="${c.name}">
+<img src="${c.image}" alt="${c.name}" loading="lazy">
+<div class="meta">
+<div class="name">${c.name}</div>
+<div class="author">by ${c.author}</div>
+<div class="chips">
+<span class="chip">${c.gender}</span>
+<span class="chip ${c.promptPublic === 'NG'? 'ng': ''}">プロンプト${c.promptPublic === 'NG'? '非公開': '公開OK'}</span>
+</div>
+</div>
+</div>`).join('');
+grid.querySelectorAll('.card').forEach(el => {
+el.addEventListener('click', () => openModal(el.dataset.id));
+el.addEventListener('keydown', e => { if (e.key === 'Enter') openModal(el.dataset.id);});
+});
+}
+
+function copyText(text, btn) {
+const done = () => { if (btn) { const old = btn.textContent; btn.textContent = 'コピーしました'; btn.classList.add('copied'); setTimeout(() => { btn.textContent = old; btn.classList.remove('copied');}, 1400);}};
+if (navigator.clipboard && navigator.clipboard.writeText) {
+navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+} else fallbackCopy(text, done);
+}
+function fallbackCopy(text, done) {
+const ta = document.createElement('textarea');
+ta.value = text; document.body.appendChild(ta); ta.select();
+try { document.execCommand('copy');} catch (e) {}
+document.body.removeChild(ta); done();
+}
+
+const overlay = document.getElementById('overlay');
+const modal = document.getElementById('modal');
+
+function openModal(id) {
+const c = CHARACTERS.find(x => x.id === id);
+if (!c) return;
+const promptHtml = c.promptPublic === 'NG'
+? `<div class="hidden-note">このキャラクターのプロンプトは、作者の希望で非公開です。</div>`
+: `<div class="row"><span>基本プロンプト</span><button class="copy" data-copy="base">コピー</button></div>
+<div class="prompt-box">${c.promptBase}</div>
+<div class="row" style="margin-top:12px;"><span>衣装プロンプト</span><button class="copy" data-copy="outfit">コピー</button></div>
+<div class="prompt-box">${c.promptOutfit}</div>`;
+modal.innerHTML = `
+<div class="top">
+<img src="${c.image}" alt="${c.name}">
+<div>
+<h2>${c.name}</h2>
+<div class="reading">${c.reading}</div>
+<div class="chips">
+<span class="chip">by ${c.author}</span>
+<span class="chip">${c.gender}</span>
+<span class="chip ${c.promptPublic === 'NG'? 'ng': ''}">プロンプト${c.promptPublic === 'NG'? '非公開': '公開OK'}</span>
+</div>
+</div>
+</div>
+<section><h3>キャラクター設定</h3><p>${c.setting}</p></section>
+<section><h3>プロンプト（PixAI用）</h3>${promptHtml}</section>
+<section><h3>イメージカラー</h3>
+<div class="swatches">
+${c.colors.map(hex => `<div class="swatch" data-hex="${hex}"><div class="box" style="background:${hex}"></div><div class="hex">${hex}</div></div>`).join('')}
+</div>
+<p style="font-size:11.5px;color:#93a5b8;margin-top:6px;">色を押すとコードをコピーします。</p>
+</section>
+<div class="close-wrap"><button class="close" id="close-btn">閉じる</button></div>`;
+overlay.classList.add('open');
+document.getElementById('close-btn').addEventListener('click', closeModal);
+modal.querySelectorAll('[data-copy]').forEach(btn => {
+btn.addEventListener('click', () => copyText(btn.dataset.copy === 'base'? c.promptBase: c.promptOutfit, btn));
+});
+modal.querySelectorAll('.swatch').forEach(sw => {
+sw.addEventListener('click', () => copyText(sw.dataset.hex, null));
+});
+}
+function closeModal() { overlay.classList.remove('open');}
+overlay.addEventListener('click', e => { if (e.target === overlay) closeModal();});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal();});
+
+document.getElementById('q').addEventListener('input', render);
+document.getElementById('gender').addEventListener('change', render);
+document.getElementById('sort').addEventListener('change', render);
+render();
+
+document.getElementById('gen').addEventListener('click', () => {
+const v = id => document.getElementById(id).value.trim();
+const text =
+`
+キャラ名：${v('a-name')}
+作者名：${v('a-author')}
+性別：${document.getElementById('a-gender').value}
+キャラ設定：${v('a-setting')}
+プロンプト：${v('a-prompt')}
+プロンプト公開：${document.getElementById('a-ok').value}
+イメージカラー：${v('a-color')}
+画像：正方形の画像をLINEオープンチャットで一緒に送ります`;
+document.getElementById('a-out').value = text;
+});
+document.getElementById('copy-out').addEventListener('click', e => {
+const out = document.getElementById('a-out').value;
+if (out) copyText(out, e.currentTarget);
+});
+</script>
+</body>
+</html>
